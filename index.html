@@ -79,7 +79,7 @@
       <input id="q" type="search" placeholder="店名・メモなどで検索（スペースで複数指定）">
       <details>
         <summary>絞り込み・並べ替え</summary>
-        <label for="fl_area">地域</label>
+        <label for="fl_area">地域・最寄り駅</label>
         <input id="fl_area" type="text" list="areaList" placeholder="例：新宿">
         <datalist id="areaList"></datalist>
         <label for="fl_genre">ジャンル</label>
@@ -255,7 +255,7 @@
       });
       sel.value = cur;
 
-      const areas = [...new Set(allShops.map((s) => s.area).filter(Boolean))].sort(collator.compare);
+      const areas = [...new Set(allShops.flatMap((s) => [s.area, s.station]).filter(Boolean))].sort(collator.compare);
       const dl = $("areaList");
       dl.textContent = "";
       areas.forEach((a) => {
@@ -274,7 +274,7 @@
       const shops = allShops.filter((s) => {
         if (fg && s.genre !== fg) return false;
         if (fp === "none" ? s.priority : (fp && s.priority !== fp)) return false;
-        if (fa && !norm(s.area).includes(fa)) return false;
+        if (fa && !norm((s.area || "") + " " + (s.station || "")).includes(fa)) return false;
         if (words.length) {
           const hay = norm([s.name, s.area, s.station, s.genre, s.closedDays, s.hours, s.memo].join(" "));
           if (!words.every((w) => hay.includes(w))) return false;
