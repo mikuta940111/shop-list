@@ -11,16 +11,18 @@
     :root { --accent: #d9480f; }
     [hidden] { display: none !important; }
     body { font-family: -apple-system, "Hiragino Sans", sans-serif; margin: 0; background: #f5f5f5; color: #222; }
-    header { position: sticky; top: 0; background: #fff; padding: 12px 16px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+    header { position: sticky; top: 0; background: #fff; padding: 12px 16px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; z-index: 1; }
     header h1 { font-size: 18px; margin: 0; }
     main { padding: 12px 16px 40px; }
     button { font-size: 16px; padding: 8px 14px; border: 1px solid #ccc; background: #fff; border-radius: 8px; }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.danger { color: #c92a2a; }
-    #formArea { background: #fff; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; }
+    #formArea, #filters { background: #fff; padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; }
     #formArea h2 { font-size: 17px; margin: 0 0 4px; }
-    form label { display: block; margin: 10px 0 4px; font-size: 14px; color: #555; }
-    form input, form select, form textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+    form label, #filters label { display: block; margin: 10px 0 4px; font-size: 14px; color: #555; }
+    form input, form select, form textarea, #filters input, #filters select { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+    #q { -webkit-appearance: none; }
+    #filters summary { font-size: 15px; margin-top: 10px; }
     .formButtons { margin-top: 14px; }
     .formButtons button { margin-right: 8px; }
     .card { background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -71,6 +73,36 @@
           <button type="button" id="cancelBtn">キャンセル</button>
         </div>
       </form>
+    </section>
+
+    <section id="filters">
+      <input id="q" type="search" placeholder="店名・メモなどで検索（スペースで複数指定）">
+      <details>
+        <summary>絞り込み・並べ替え</summary>
+        <label for="fl_area">地域</label>
+        <input id="fl_area" type="text" list="areaList" placeholder="例：新宿">
+        <datalist id="areaList"></datalist>
+        <label for="fl_genre">ジャンル</label>
+        <select id="fl_genre"><option value="">すべて</option></select>
+        <label for="fl_priority">優先度</label>
+        <select id="fl_priority">
+          <option value="">すべて</option>
+          <option value="高">高</option>
+          <option value="中">中</option>
+          <option value="低">低</option>
+          <option value="none">未設定</option>
+        </select>
+        <label for="sortBy">並べ替え</label>
+        <select id="sortBy">
+          <option value="newest">更新が新しい順</option>
+          <option value="priority">優先度順</option>
+          <option value="name">店名順</option>
+          <option value="area">地域順</option>
+        </select>
+        <div class="formButtons">
+          <button type="button" id="clearBtn">条件をクリア</button>
+        </div>
+      </details>
     </section>
 
     <div id="list"></div>
@@ -126,11 +158,12 @@
       return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
 
-    // ---------- 画面 ----------
+    // ---------- 画面の部品 ----------
     const $ = (id) => document.getElementById(id);
     const FIELDS = ["name", "area", "station", "genre", "priority", "closedDays", "hours", "memo"];
     const PCLASS = { "高": "h", "中": "m", "低": "l" };
     let editingShop = null;
+    let allShops = [];
 
     function el(tag, cls, text) {
       const e = document.createElement(tag);
@@ -187,21 +220,107 @@
       return c;
     }
 
-    async function render() {
-      const shops = await getAll();
-      shops.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      $("count").textContent = "（" + shops.length + "件）";
-      const list = $("list");
-      list.textContent = "";
-      if (shops.length === 0) {
-        list.appendChild(el("p", "", "まだ登録がありません。「＋ 店を追加」から登録してください。"));
-        return;
-      }
-      shops.forEach((s) => list.appendChild(card(s)));
+    // ---------- 検索・絞り込み・並べ替え ----------
+    // 全角・半角や大文字・小文字の違いを無視して比べる
+    function norm(s) {
+      return (s || "").normalize("NFKC").toLowerCase();
     }
 
+    const collator = new Intl.Collator("ja");
+    const PORDER = { "高": 0, "中": 1, "低": 2 };
+    function prank(s) { return s.priority in PORDER ? PORDER[s.priority] : 3; }
+    function byName(a, b) { return collator.compare(a.name, b.name); }
+
+    const SORTS = {
+      newest: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
+      priority: (a, b) => prank(a) - prank(b) || byName(a, b),
+      name: byName,
+      // 地域が空の店は最後にまわす
+      area: (a, b) => collator.compare(a.area || "\uffff", b.area || "\uffff") || byName(a, b)
+    };
+
+    // 絞り込みの選択肢を、登録済みのデータから作り直す
+    function populateOptions() {
+      const genres = [...new Set(allShops.map((s) => s.genre).filter(Boolean))].sort(collator.compare);
+      const sel = $("fl_genre");
+      const cur = genres.includes(sel.value) ? sel.value : "";
+      sel.textContent = "";
+      const all = el("option", "", "すべて");
+      all.value = "";
+      sel.appendChild(all);
+      genres.forEach((g) => {
+        const o = el("option", "", g);
+        o.value = g;
+        sel.appendChild(o);
+      });
+      sel.value = cur;
+
+      const areas = [...new Set(allShops.map((s) => s.area).filter(Boolean))].sort(collator.compare);
+      const dl = $("areaList");
+      dl.textContent = "";
+      areas.forEach((a) => {
+        const o = document.createElement("option");
+        o.value = a;
+        dl.appendChild(o);
+      });
+    }
+
+    function applyView() {
+      const words = norm($("q").value).trim().split(/\s+/).filter(Boolean);
+      const fa = norm($("fl_area").value).trim();
+      const fg = $("fl_genre").value;
+      const fp = $("fl_priority").value;
+
+      const shops = allShops.filter((s) => {
+        if (fg && s.genre !== fg) return false;
+        if (fp === "none" ? s.priority : (fp && s.priority !== fp)) return false;
+        if (fa && !norm(s.area).includes(fa)) return false;
+        if (words.length) {
+          const hay = norm([s.name, s.area, s.station, s.genre, s.closedDays, s.hours, s.memo].join(" "));
+          if (!words.every((w) => hay.includes(w))) return false;
+        }
+        return true;
+      });
+      shops.sort(SORTS[$("sortBy").value]);
+
+      $("count").textContent = shops.length !== allShops.length
+        ? "（" + shops.length + " / " + allShops.length + "件）"
+        : "（" + allShops.length + "件）";
+
+      const list = $("list");
+      list.textContent = "";
+      if (allShops.length === 0) {
+        list.appendChild(el("p", "", "まだ登録がありません。「＋ 店を追加」から登録してください。"));
+      } else if (shops.length === 0) {
+        list.appendChild(el("p", "", "条件に合う店がありません。"));
+      } else {
+        shops.forEach((s) => list.appendChild(card(s)));
+      }
+    }
+
+    async function render() {
+      allShops = await getAll();
+      populateOptions();
+      applyView();
+    }
+
+    // ---------- イベント ----------
     $("addBtn").addEventListener("click", () => openForm(null));
     $("cancelBtn").addEventListener("click", closeForm);
+
+    $("q").addEventListener("input", applyView);
+    $("fl_area").addEventListener("input", applyView);
+    $("fl_genre").addEventListener("change", applyView);
+    $("fl_priority").addEventListener("change", applyView);
+    $("sortBy").addEventListener("change", applyView);
+    $("clearBtn").addEventListener("click", () => {
+      $("q").value = "";
+      $("fl_area").value = "";
+      $("fl_genre").value = "";
+      $("fl_priority").value = "";
+      $("sortBy").value = "newest";
+      applyView();
+    });
 
     $("shopForm").addEventListener("submit", async (e) => {
       e.preventDefault();
