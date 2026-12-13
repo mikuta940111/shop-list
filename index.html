@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>行きたい店リスト</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-title" content="店リスト">
   <style>
     body { font-family: sans-serif; margin: 0; padding: 24px; }
     button { font-size: 18px; padding: 12px 20px; }
@@ -12,12 +15,25 @@
 <body>
   <h1>行きたい店リスト</h1>
   <p>表示テスト中です。</p>
+  <p id="status"></p>
   <button id="btn">動作確認</button>
   <p id="msg"></p>
   <script>
     document.getElementById("btn").addEventListener("click", function () {
       document.getElementById("msg").textContent = "JavaScriptも動いています。";
     });
+
+    function showStatus() {
+      document.getElementById("status").textContent =
+        navigator.onLine ? "通信状態：オンライン" : "通信状態：オフライン";
+    }
+    window.addEventListener("online", showStatus);
+    window.addEventListener("offline", showStatus);
+    showStatus();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
   </script>
 </body>
 </html>
