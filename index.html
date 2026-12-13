@@ -472,7 +472,7 @@
       return { shops, skipped };
     }
 
-    async function runImport(text) {
+    async function runImportOld(text) {
       const { shops, skipped } = parseImport(text);
       if (shops.length === 0) throw new Error("読み込める店がありませんでした。");
       const ids = new Set(allShops.map((s) => s.id));
@@ -511,6 +511,41 @@
       } catch (err) { msg(err.message); }
     });
     showLastBackup();
+        // 取り込み：同じID→上書き／店名と最寄り駅が同じ→重複として除外
+    async function runImport(text) {
+      const parsed = parseImport(text);
+      const ids = new Set(allShops.map((s) => s.id));
+      const key = (s) => norm(s.name) + "|" + norm(s.station);
+      const seen = new Set(allShops.map(key));
+      const shops = [];
+      let dup = 0;
+      parsed.shops.forEach((s) => {
+        if (ids.has(s.id)) { shops.push(s); return; }
+        if (seen.has(key(s))) { dup++; return; }
+        seen.add(key(s));
+        shops.push(s);
+      });
+      if (shops.length === 0) {
+        throw new Error("新しく取り込める店がありませんでした。（重複として除外：" + dup + "件）");
+      }
+      const overwrite = shops.filter((s) => ids.has(s.id)).length;
+      if (!confirm(
+        shops.length + "件を取り込みます。\n" +
+        "・上書き：" + overwrite + "件\n" +
+        "・重複として除外：" + dup + "件\n" +
+        "よろしいですか？"
+      )) {
+        msg("読み込みをキャンセルしました。");
+        return false;
+      }
+      await putMany(shops);
+      await render();
+      msg(shops.length + "件を取り込みました。" +
+        (dup ? "（重複として除外：" + dup + "件）" : "") +
+        (parsed.skipped ? "（店名のない" + parsed.skipped + "件は除外）" : ""));
+      return true;
+    }
+    
     // ---------- 通信状態・オフライン対応 ----------
     function showStatus() {
       $("status").textContent = navigator.onLine ? "通信状態：オンライン" : "通信状態：オフライン";
