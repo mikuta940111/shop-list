@@ -247,6 +247,16 @@
     function openForm(shop) {
       editingShop = shop || null;
       $("formTitle").textContent = shop ? "店を編集" : "店を追加";
+            // 都道府県の一覧にない値（以前の「地域」の入力など）も、消えずに選べるようにする
+      const areaSel = $("f_area");
+      areaSel.querySelectorAll("option[data-extra]").forEach((o) => o.remove());
+      if (shop && shop.area && !Array.from(areaSel.options).some((o) => o.value === shop.area)) {
+        const o = document.createElement("option");
+        o.value = shop.area;
+        o.textContent = shop.area + "（要確認）";
+        o.setAttribute("data-extra", "1");
+        areaSel.appendChild(o);
+      }
       FIELDS.forEach((k) => {
         $("f_" + k).value = shop ? (shop[k] || "") : (k === "priority" ? "中" : "");
       });
