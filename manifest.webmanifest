@@ -1,0 +1,9 @@
+{
+  "name": "行きたい店リスト",
+  "short_name": "店リスト",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff"
+}
