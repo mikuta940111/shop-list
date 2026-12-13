@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>行きたい店リスト</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 24px; }
+    button { font-size: 18px; padding: 12px 20px; }
+  </style>
+</head>
+<body>
+  <h1>行きたい店リスト</h1>
+  <p>表示テスト中です。</p>
+  <button id="btn">動作確認</button>
+  <p id="msg"></p>
+  <script>
+    document.getElementById("btn").addEventListener("click", function () {
+      document.getElementById("msg").textContent = "JavaScriptも動いています。";
+    });
+  </script>
+</body>
+</html>
