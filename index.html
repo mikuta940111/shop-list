@@ -276,7 +276,9 @@
 
     function card(s) {
       const c = el("div", "card");
-      c.appendChild(el("div", "name", s.name));
+     const title = el("div", "name", s.name);
+      if (s.rating) title.appendChild(el("span", "rating", s.rating));
+      c.appendChild(title);
 
       const tags = el("div", "tags");
       if (s.priority) tags.appendChild(el("span", "badge p-" + PCLASS[s.priority], "優先度：" + s.priority));
