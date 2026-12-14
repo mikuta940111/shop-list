@@ -463,7 +463,7 @@
       const head = ["店名", "都道府県", "最寄り駅", "ジャンル", "優先度", "定休日", "営業時間", "メモ", "自己評価"];
       const sorted = allShops.slice().sort((a, b) => byName(a, b));
       const rows = [head].concat(sorted.map((s) =>
-        [s.name, s.area, s.station, s.genre, s.priority, s.closedDays, s.hours, s.memo]
+        [s.name, s.area, s.station, s.genre, s.priority, s.closedDays, s.hours, s.memo, s.rating]
       ));
       // 先頭の \uFEFF は、Excelで日本語が文字化けしないための印
       return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
