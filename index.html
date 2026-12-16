@@ -335,6 +335,9 @@
       const all = el("option", "", "すべて");
       all.value = "";
       sel.appendChild(all);
+      const none = el("option", "", "未設定");
+      none.value = "none";
+      sel.appendChild(none);
       genres.forEach((g) => {
         const o = el("option", "", g);
         o.value = g;
