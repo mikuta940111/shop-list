@@ -330,7 +330,7 @@
     function populateOptions() {
       const genres = [...new Set(allShops.map((s) => s.genre).filter(Boolean))].sort(collator.compare);
       const sel = $("fl_genre");
-      const cur = genres.includes(sel.value) ? sel.value : "";
+      const cur = (genres.includes(sel.value) || sel.value === "none") ? sel.value : "";
       sel.textContent = "";
       const all = el("option", "", "すべて");
       all.value = "";
