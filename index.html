@@ -362,7 +362,7 @@
       const fp = $("fl_priority").value;
 
       const shops = allShops.filter((s) => {
-        if (fg && s.genre !== fg) return false;
+        if (fg === "none" ? s.genre : (fg && s.genre !== fg)) return false;
         if (fp === "none" ? s.priority : (fp && s.priority !== fp)) return false;
         if (fa && !norm((s.area || "") + " " + (s.station || "")).includes(fa)) return false;
         if (words.length) {
